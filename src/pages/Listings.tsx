@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/Navbar";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { AdPopup } from "@/components/AdPopup";
 import BannerCarousel from "@/components/BannerCarousel";
 import FilterSection from "@/components/FilterSection";
 import { useListings, incrementViews, parseListing } from "@/hooks/useListings";
 import { useSectionVisibility } from "@/hooks/useSectionVisibility";
+import { useCategories } from "@/hooks/useCategories";
+import { getCategoryIcon } from "@/lib/categoryIcons";
 import { useAuth } from "@/contexts/AuthContext";
 import GoogleAd from "@/components/GoogleAd";
 import Footer from "@/components/Footer";
@@ -107,7 +108,7 @@ const Listings = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
 
-  const propertyCategoryValues = ['pg', 'room', 'flat', 'house', 'office', 'shop', 'warehouse'];
+  const { itemCategories: dynamicItemCategories, propertyCategories: dynamicPropertyCategories, propertySlugs: propertyCategoryValues } = useCategories();
 
   useEffect(() => {
     if (user) {
@@ -245,7 +246,7 @@ const Listings = () => {
           return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       }
     });
-  }, [listings, debouncedSearch, debouncedPin, categoryFilter, minPrice, maxPrice, sortBy, isItemsMode]);
+  }, [listings, debouncedSearch, debouncedPin, categoryFilter, minPrice, maxPrice, sortBy, isItemsMode, propertyCategoryValues]);
 
   const nearbyFiltered = useMemo(() => {
     if (!nearbyEnabled) return [];
@@ -262,7 +263,7 @@ const Listings = () => {
 
       return matchesSearch && matchesPinCode && matchesCategory;
     }).sort((a, b) => (distanceById[a.id] || 0) - (distanceById[b.id] || 0));
-  }, [nearbyEnabled, nearbyListings, debouncedSearch, debouncedPin, categoryFilter, distanceById, isItemsMode]);
+  }, [nearbyEnabled, nearbyListings, debouncedSearch, debouncedPin, categoryFilter, distanceById, isItemsMode, propertyCategoryValues]);
 
   // If a cluster is selected, show only those items
   const clusterFiltered = useMemo(() => {
@@ -280,7 +281,7 @@ const Listings = () => {
 
       return matchesSearch && matchesPinCode && matchesCategory;
     });
-  }, [selectedClusterItems, debouncedSearch, debouncedPin, categoryFilter, isItemsMode]);
+  }, [selectedClusterItems, debouncedSearch, debouncedPin, categoryFilter, isItemsMode, propertyCategoryValues]);
 
   const filteredListings = clusterFiltered !== null
     ? clusterFiltered
@@ -533,35 +534,35 @@ const Listings = () => {
     return [] as any[];
   }, [clusterMode, listings, filteredListings, isItemsMode]);
 
-  const itemCategories = [
-    { value: "", label: "All Items", icon: LayoutGrid },
-    { value: "electronics", label: "Electronics", icon: Monitor },
-    { value: "vehicles", label: "Vehicles", icon: Car },
-    { value: "furniture", label: "Furniture", icon: Sofa },
-    { value: "tools", label: "Tools", icon: Hammer },
-    { value: "sports", label: "Sports", icon: Trophy },
-    { value: "books", label: "Books", icon: BookOpen },
-    { value: "clothing", label: "Clothing", icon: Shirt },
-    { value: "other", label: "Other", icon: Box },
-  ];
+  const itemCategories = useMemo(
+    () => [
+      { value: "", label: "All Items", icon: LayoutGrid },
+      ...dynamicItemCategories.map((c) => ({
+        value: c.slug,
+        label: c.name,
+        icon: getCategoryIcon(c.icon),
+      })),
+    ],
+    [dynamicItemCategories]
+  );
 
-  const accommodationCategories = [
-    { value: "", label: "All Properties", icon: LayoutGrid },
-    { value: "pg", label: "PG / Hostel", icon: Hotel },
-    { value: "room", label: "Single Room", icon: DoorOpen },
-    { value: "flat", label: "Flat / Apartment", icon: Building2 },
-    { value: "house", label: "Independent House", icon: Home },
-    { value: "office", label: "Office Space", icon: Store },
-    { value: "shop", label: "Shop", icon: Store },
-    { value: "warehouse", label: "Warehouse", icon: Package },
-  ];
+  const accommodationCategories = useMemo(
+    () => [
+      { value: "", label: "All Properties", icon: LayoutGrid },
+      ...dynamicPropertyCategories.map((c) => ({
+        value: c.slug,
+        label: c.name,
+        icon: getCategoryIcon(c.icon),
+      })),
+    ],
+    [dynamicPropertyCategories]
+  );
 
   const categoryConfig = isItemsMode ? itemCategories : accommodationCategories;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#F5F3F4] to-white relative">
       <Navbar />
-      <AdPopup />
 
       {/* Decorative soft glows */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">

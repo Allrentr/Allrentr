@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -12,7 +13,7 @@ export const useSectionVisibility = (sectionName?: string) => {
           .from('section_visibility')
           .select('*')
           .eq('section_name', sectionName)
-          .single();
+          .maybeSingle();
         if (error) return null;
         return data;
       }
@@ -20,6 +21,29 @@ export const useSectionVisibility = (sectionName?: string) => {
     },
     enabled: !!sectionName,
   });
+
+  useEffect(() => {
+    if (!sectionName) return;
+    const channel = supabase
+      .channel(`section-visibility-${sectionName}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'section_visibility',
+          filter: `section_name=eq.${sectionName}`,
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['section-visibility', sectionName] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [sectionName, queryClient]);
 
   const isVisible = visibility?.is_visible ?? true;
 
