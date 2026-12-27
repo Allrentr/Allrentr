@@ -14,6 +14,11 @@ import { ItemVerificationModal } from "@/components/ItemVerificationModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useChat } from "@/hooks/useChat";
 import { parseListing } from "@/hooks/useListings";
+import {
+    useCategories,
+    LEGACY_ITEM_CATEGORY_SLUGS,
+    isCategoryConstraintError,
+} from "@/hooks/useCategories";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import GoogleAd from "@/components/GoogleAd";
@@ -107,6 +112,7 @@ const ListingDetail = () => {
     const [contactRevealed, setContactRevealed] = useState(false);
     const [revealedContact, setRevealedContact] = useState<{ phone: string; address: string } | null>(null);
     const [revealingContact, setRevealingContact] = useState(false);
+    const { propertySlugs } = useCategories();
 
     const displayIdFromUrl = useMemo(() => {
         if (!slugId) return null;
@@ -328,22 +334,31 @@ const ListingDetail = () => {
 
         setEditLoading(true);
         try {
-            const isProperty = ['pg', 'room', 'flat', 'house', 'office', 'shop', 'warehouse'].includes(listing.category);
-            const { error } = await supabase
+            const isProperty = propertySlugs.includes(listing.category);
+            const needsEncoding = isProperty || !LEGACY_ITEM_CATEGORY_SLUGS.includes(listing.category);
+            const buildUpdate = (encodeCategory: boolean) => ({
+                product_name: editForm.product_name,
+                description: encodeCategory ? `__cat:${listing.category}__${editForm.description}` : editForm.description,
+                category: encodeCategory ? 'other' : listing.category,
+                rent_price: editForm.rent_price,
+                original_price: editForm.original_price,
+                product_type: editForm.product_type as "rent" | "sale" | "both",
+                address: editForm.address,
+                city: editForm.city,
+                pin_code: editForm.pin_code,
+            });
+            let { error } = await supabase
                 .from('listings')
-                .update({
-                    product_name: editForm.product_name,
-                    description: isProperty ? `__cat:${listing.category}__${editForm.description}` : editForm.description,
-                    category: isProperty ? 'other' : listing.category,
-                    rent_price: editForm.rent_price,
-                    original_price: editForm.original_price,
-                    product_type: editForm.product_type as "rent" | "sale" | "both",
-                    address: editForm.address,
-                    city: editForm.city,
-                    pin_code: editForm.pin_code,
-                })
+                .update(buildUpdate(isProperty))
                 .eq('id', listing.id)
                 .eq('owner_user_id', user.id);
+            if (error && needsEncoding && !isProperty && isCategoryConstraintError(error)) {
+                ({ error } = await supabase
+                    .from('listings')
+                    .update(buildUpdate(true))
+                    .eq('id', listing.id)
+                    .eq('owner_user_id', user.id));
+            }
 
             if (error) throw error;
 
