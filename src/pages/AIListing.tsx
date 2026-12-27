@@ -1,5 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSectionVisibility } from '@/hooks/useSectionVisibility';
+import {
+  useCategories,
+  LEGACY_ITEM_CATEGORY_SLUGS,
+  isCategoryConstraintError,
+} from '@/hooks/useCategories';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,6 +80,7 @@ const AIListing = () => {
   const navigate = useNavigate();
   const { user, authReady } = useAuth();
   const { isVisible: aiEnabled } = useSectionVisibility('ai_listing');
+  const { categories: allCategories } = useCategories();
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [images, setImages] = useState<string[]>([]);
@@ -243,6 +249,11 @@ const AIListing = () => {
         geo = await geocodeWithNominatim(`${extractedData.pin_code}, India`);
       }
 
+      const rawCat = extractedData.category?.toLowerCase() || '';
+      const validSlugs = allCategories.map((c) => c.slug.toLowerCase());
+      const resolvedCategory = validSlugs.includes(rawCat) ? rawCat : 'other';
+      const needsEncoding = !LEGACY_ITEM_CATEGORY_SLUGS.includes(resolvedCategory);
+
       const listingData = {
         owner_user_id: user.id,
         product_name: extractedData.product_name,
@@ -253,9 +264,7 @@ const AIListing = () => {
         product_type: ['rent', 'sale', 'both'].includes(extractedData.product_type?.toLowerCase())
           ? extractedData.product_type.toLowerCase()
           : 'rent',
-        category: ['electronics', 'vehicles', 'furniture', 'tools', 'sports', 'books', 'clothing', 'other'].includes(extractedData.category?.toLowerCase())
-          ? extractedData.category.toLowerCase()
-          : 'other',
+        category: resolvedCategory,
         phone: extractedData.phone,
         address: extractedData.address,
         payment_transaction: 'AI_LISTING',
@@ -270,7 +279,14 @@ const AIListing = () => {
         geohash: geo ? ngeohash.encode(geo.lat, geo.lon, 9) : ''
       };
 
-      const { error } = await supabase.from('listings').insert([listingData]);
+      let { error } = await supabase.from('listings').insert([listingData]);
+      if (error && needsEncoding && isCategoryConstraintError(error)) {
+        ({ error } = await supabase.from('listings').insert([{
+          ...listingData,
+          category: 'other',
+          description: `__cat:${resolvedCategory}__${listingData.description}`,
+        }]));
+      }
       if (error) throw error;
 
       toast({ title: "Listing Created Successfully!", description: "Your AI-assisted listing is live." });

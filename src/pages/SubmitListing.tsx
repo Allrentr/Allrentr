@@ -17,6 +17,11 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { validateCoupon } from '@/hooks/useCoupons';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePackages } from '@/hooks/usePackages';
+import {
+  useCategories,
+  LEGACY_ITEM_CATEGORY_SLUGS,
+  isCategoryConstraintError,
+} from '@/hooks/useCategories';
 import { ChevronDown } from 'lucide-react';
 import ngeohash from 'ngeohash';
 
@@ -43,6 +48,7 @@ const SubmitListing = () => {
   const [selectedPackage, setSelectedPackage] = useState<string>('');
   const [listingGroup, setListingGroup] = useState<'item' | 'property' | ''>('');
   const { packages } = usePackages();
+  const { itemCategories, propertyCategories, propertySlugs } = useCategories();
 
   useEffect(() => {
     if (!paidListingEnabled && listingType === 'paid') {
@@ -265,11 +271,12 @@ const SubmitListing = () => {
     const gh = geo ? ngeohash.encode(geo.lat, geo.lon, 9) : null;
 
     const isProperty = listingGroup === 'property';
-    const listingData = {
+    const needsEncoding = isProperty || !LEGACY_ITEM_CATEGORY_SLUGS.includes(formData.category);
+    const buildPayload = (encodeCategory: boolean) => ({
       owner_user_id: user.id,
       ...formData,
-      category: isProperty ? 'other' : formData.category,
-      description: isProperty ? `__cat:${formData.category}__${formData.description}` : formData.description,
+      category: encodeCategory ? 'other' : formData.category,
+      description: encodeCategory ? `__cat:${formData.category}__${formData.description}` : formData.description,
       rent_price: Number(formData.rent_price),
       payment_transaction: 'FREE_LISTING',
       listing_type: 'free',
@@ -283,9 +290,12 @@ const SubmitListing = () => {
       state: geo?.state || null,
       locality: geo?.locality || null,
       geohash: gh
-    };
+    });
 
-    const { error } = await supabase.from('listings').insert([listingData]);
+    let { error } = await supabase.from('listings').insert([buildPayload(isProperty)]);
+    if (error && needsEncoding && !isProperty && isCategoryConstraintError(error)) {
+      ({ error } = await supabase.from('listings').insert([buildPayload(true)]));
+    }
 
     if (error) throw error;
 
@@ -350,11 +360,12 @@ const SubmitListing = () => {
           const gh = ngeohash.encode(geo.lat, geo.lon, 9);
 
           const isProperty = listingGroup === 'property';
-          const { error } = await supabase.from('listings').insert([{
+          const needsEncoding = isProperty || !LEGACY_ITEM_CATEGORY_SLUGS.includes(formData.category);
+          const buildPaidPayload = (encodeCategory: boolean) => ({
             owner_user_id: user.id,
             ...formData,
-            category: isProperty ? 'other' : formData.category,
-            description: isProperty ? `__cat:${formData.category}__${formData.description}` : formData.description,
+            category: encodeCategory ? 'other' : formData.category,
+            description: encodeCategory ? `__cat:${formData.category}__${formData.description}` : formData.description,
             rent_price: Number(formData.rent_price),
             listing_type: 'paid',
             listing_status: 'pending',
@@ -372,7 +383,11 @@ const SubmitListing = () => {
             state: geo.state,
             locality: geo.locality,
             geohash: gh
-          }]);
+          });
+          let { error } = await supabase.from('listings').insert([buildPaidPayload(isProperty)]);
+          if (error && needsEncoding && !isProperty && isCategoryConstraintError(error)) {
+            ({ error } = await supabase.from('listings').insert([buildPaidPayload(true)]));
+          }
 
           if (error) throw error;
 
@@ -460,7 +475,7 @@ const SubmitListing = () => {
                       <div
                         onClick={() => {
                           setListingGroup('item');
-                          if (formData.category && !['electronics', 'vehicles', 'furniture', 'tools', 'sports', 'books', 'clothing', 'other'].includes(formData.category)) {
+                          if (formData.category && !itemCategories.some((c) => c.slug === formData.category)) {
                             setFormData(prev => ({ ...prev, category: '' }));
                           }
                         }}
@@ -482,7 +497,7 @@ const SubmitListing = () => {
                       <div
                         onClick={() => {
                           setListingGroup('property');
-                          if (formData.category && !['pg', 'room', 'flat', 'house', 'office', 'shop', 'warehouse'].includes(formData.category)) {
+                          if (formData.category && !propertySlugs.includes(formData.category)) {
                             setFormData(prev => ({ ...prev, category: '' }));
                           }
                         }}
@@ -539,28 +554,11 @@ const SubmitListing = () => {
                         required
                       >
                         <option value="">Select a category</option>
-                        {listingGroup === 'item' ? (
-                          <>
-                            <option value="electronics">Electronics</option>
-                            <option value="vehicles">Vehicles</option>
-                            <option value="furniture">Furniture</option>
-                            <option value="tools">Tools</option>
-                            <option value="sports">Sports</option>
-                            <option value="books">Books</option>
-                            <option value="clothing">Clothing</option>
-                            <option value="other">Other</option>
-                          </>
-                        ) : (
-                          <>
-                            <option value="pg">PG / Hostel</option>
-                            <option value="room">Single Room</option>
-                            <option value="flat">Flat / Apartment</option>
-                            <option value="house">Independent House</option>
-                            <option value="office">Office Space</option>
-                            <option value="shop">Shop</option>
-                            <option value="warehouse">Warehouse</option>
-                          </>
-                        )}
+                        {(listingGroup === 'item' ? itemCategories : propertyCategories).map((cat) => (
+                          <option key={cat.slug} value={cat.slug}>
+                            {cat.name}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div>

@@ -9,6 +9,7 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { NotificationBanner } from "./components/NotificationBanner";
 import ElevenLabsWidget from "./components/ElevenLabsWidget";
 import OAuthCallback from "./components/OAuthCallback";
+import { AdPopup } from "./components/AdPopup";
 
 // Lazy Load Pages
 const AboutPage = lazy(() => import("./pages/AboutPage"));
@@ -25,6 +26,7 @@ const Blog = lazy(() => import("./pages/Blog"));
 const BlogPost = lazy(() => import("./pages/BlogPost"));
 const BlogManagement = lazy(() => import("./pages/BlogManagement"));
 const AdEditor = lazy(() => import("./pages/AdEditor"));
+const CategoryManagement = lazy(() => import("./pages/CategoryManagement"));
 const TermsManagement = lazy(() => import("./pages/TermsManagement"));
 const TopProfilesManagement = lazy(() => import("./pages/TopProfilesManagement"));
 const InfluencerPartnersManagement = lazy(() => import("./pages/InfluencerPartnersManagement"));
@@ -64,6 +66,7 @@ const App = () => (
           }}
         >
           <NotificationBanner />
+          <AdPopup />
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Landing />} />
@@ -79,6 +82,7 @@ const App = () => (
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/blogs" element={<BlogManagement />} />
               <Route path="/admin/ad-editor" element={<AdEditor />} />
+              <Route path="/admin/categories" element={<CategoryManagement />} />
               <Route path="/admin/terms" element={<TermsManagement />} />
               <Route path="/admin/top-profiles" element={<TopProfilesManagement />} />
               <Route path="/admin/influencer-partners" element={<InfluencerPartnersManagement />} />

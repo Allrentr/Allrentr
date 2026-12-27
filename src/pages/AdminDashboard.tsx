@@ -5,7 +5,7 @@ import { Navbar } from '@/components/Navbar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useListings, approveListing, rejectListing, parseListing } from '@/hooks/useListings';
 import { useAdminStats } from '@/hooks/useAdminStats';
-import { CheckCircle, XCircle, Clock, IndianRupee, Users, TrendingUp, Download, FileSpreadsheet, FileText, ScrollText, Trophy, Bell, Tag, Activity, BarChart3, Package, Flag, AlertTriangle, ToggleLeft, Wifi, WifiOff, List, Zap } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, IndianRupee, Users, TrendingUp, Download, FileSpreadsheet, FileText, ScrollText, Trophy, Bell, Tag, Activity, BarChart3, Package, Flag, AlertTriangle, ToggleLeft, Wifi, WifiOff, List, Zap, Megaphone, FolderKanban } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
@@ -43,6 +43,7 @@ const AdminDashboard = () => {
     how_it_works: { label: 'How It Works', description: 'How it works section on landing page' },
     chat_widget: { label: 'Chat Widget', description: 'Voice chat floating button' },
     banner_carousel: { label: 'Banner Carousel', description: 'Banner carousel on listings page' },
+    ad_popup: { label: 'Popup Ads', description: 'Scheduled popup ads & popup banners' },
     top_profiles: { label: 'Top Profiles', description: 'Top profiles section on landing page' },
     influencer_partners: { label: 'Influencer Partners', description: 'Influencer section on landing page' },
     leaderboard: { label: 'Leaderboard', description: 'Leaderboard page visibility' },
@@ -376,9 +377,15 @@ const AdminDashboard = () => {
               <ScrollText className="w-6 h-6" />
               <span className="text-sm font-medium">Terms</span>
             </Button>
-            <Button onClick={() => navigate('/admin/ad-editor')} variant="outline" className="h-24 flex-col gap-2">
-              <FileText className="w-6 h-6" />
-              <span className="text-sm font-medium">Ads</span>
+            <Button onClick={() => navigate('/admin/categories')} variant="outline" className="h-24 flex-col gap-1.5 border-primary/40 bg-primary/5 hover:bg-primary/10">
+              <FolderKanban className="w-6 h-6 text-primary" />
+              <span className="text-sm font-medium">Categories</span>
+              <span className="text-[10px] text-muted-foreground">Items &amp; Properties</span>
+            </Button>
+            <Button onClick={() => navigate('/admin/ad-editor')} variant="outline" className="h-24 flex-col gap-1.5 border-primary/40 bg-primary/5 hover:bg-primary/10">
+              <Megaphone className="w-6 h-6 text-primary" />
+              <span className="text-sm font-medium">Banners &amp; Ads</span>
+              <span className="text-[10px] text-muted-foreground">Carousel &amp; Popups</span>
             </Button>
             <Button onClick={() => navigate('/admin/blogs')} variant="outline" className="h-24 flex-col gap-2">
               <FileText className="w-6 h-6" />
